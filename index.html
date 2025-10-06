@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trung Thu — Trăng Rằm Đoàn Viên 🌕</title>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    html,body {
+      height:100%; margin:0;
+      font-family:"Mali",cursive;
+      background: radial-gradient(ellipse at bottom,#0a0a2a 0%,#060614 100%);
+      overflow:hidden; color:#fff;
+    }
+    .stage { position:relative; min-height:100vh; overflow:hidden; }
+    canvas#starfield { display:block; width:100%; height:100%; }
+
+    /* ===== MẶT TRĂNG ===== */
+    .moon {
+      position: absolute;
+      top: 20px; right: 30px;
+      width: 180px; height: 180px;
+      z-index: 10; cursor: pointer;
+      transition: transform 0.4s ease;
+    }
+    .moon:hover { transform: scale(1.05); }
+    .moon svg {
+      width:100%; height:100%;
+      filter: drop-shadow(0 0 20px rgba(255,230,150,0.6));
+      transition: filter 1s ease;
+    }
+    .moon.active svg {
+      filter: drop-shadow(0 0 50px rgba(255,240,180,1)) brightness(1.3);
+    }
+    @media (max-width:600px){
+      .moon{ top:10px; right:10px; width:80px; height:80px; }
+    }
+
+    /* ===== ĐÈN LỒNG ===== */
+    #lantern-container {
+      position:fixed; bottom:0; left:0;
+      width:100%; height:100%;
+      pointer-events:none; overflow:hidden; z-index:15;
+    }
+    .lantern {
+      position:absolute; pointer-events:auto;
+      user-select:none; mix-blend-mode:screen;
+      transform-origin:center;
+      filter: drop-shadow(0 0 10px rgba(255,200,120,0.6)) brightness(1.15);
+      transition: transform 0.25s ease, filter 0.25s ease;
+    }
+    .lantern:hover { transform:scale(1.12); filter: drop-shadow(0 0 15px rgba(255,210,140,0.9)); }
+
+    @keyframes swing {
+      0% { transform: rotate(-5deg); }
+      50% { transform: rotate(5deg); }
+      100% { transform: rotate(-5deg); }
+    }
+    .swing { animation: swing 3s ease-in-out infinite; }
+
+    #hint {
+      position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+      color:#ffa722; padding:10px 20px; border-radius:10px;
+      font-size:22px; font-weight:800; opacity:0; z-index:1000;
+      pointer-events:none; text-shadow:0 0 15px #ff8a50, 0 0 20px #ffd180;
+    }
+
+    #wish-popup {
+      position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+      background:rgba(255,255,255,0.96); color:#ff8d22;
+      padding:28px 32px; border-radius:10px;
+      font-size:1.2rem; font-weight:700; display:none; z-index:9999;
+      box-shadow:0 0 20px #ff8a50;
+      text-align:center; max-width:90%; line-height:1.5;
+      opacity:0; transition: opacity 0.6s ease;
+    }
+
+    /* ===== NÚT BẮT ĐẦU ===== */
+    #start-btn {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, #ffcc66, #ff9966);
+      color: #fff; border: none;
+      font-size: 1.5rem; font-weight: 700;
+      padding: 16px 32px; border-radius: 50px;
+      box-shadow: 0 0 25px rgba(255,150,80,0.8);
+      cursor: pointer; z-index: 2000;
+      transition: all 0.3s ease;
+      text-shadow: 0 0 10px rgba(255,255,255,0.8);
+    }
+    #start-btn:hover { transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 0 35px rgba(255,170,100,1); }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="starfield"></canvas>
+
+    <!-- 🌕 Mặt trăng -->
+    <div class="moon" id="moon">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="moonGlow" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#fffbe6"/>
+            <stop offset="60%" stop-color="#ffe9b3"/>
+            <stop offset="100%" stop-color="#f5c96a"/>
+          </radialGradient>
+          <radialGradient id="moonShadow" cx="60%" cy="40%" r="80%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.5)" />
+            <stop offset="100%" stop-color="rgba(0,0,0,0.15)" />
+          </radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="95" fill="url(#moonGlow)" />
+        <circle cx="100" cy="100" r="95" fill="url(#moonShadow)" opacity="0.3" />
+        <circle cx="130" cy="70" r="10" fill="rgba(255,255,255,0.25)" />
+        <circle cx="75" cy="115" r="8" fill="rgba(255,255,255,0.2)" />
+        <circle cx="115" cy="130" r="6" fill="rgba(255,255,255,0.15)" />
+        <circle cx="95" cy="85" r="12" fill="rgba(255,255,255,0.1)" />
+      </svg>
+    </div>
+
+    <div id="lantern-container"></div>
+    <div id="wish-popup"></div>
+    <div id="hint">🎋 Chạm vào đèn trời để nhận lời chúc 🎋</div>
+
+    <!-- 🔊 Nhạc nền -->
+    <audio id="bg-music" loop>
+      <source src="a.mp3" type="audio/mp3">
+    </audio>
+
+    <!-- 🎶 Nút bắt đầu -->
+    <button id="start-btn">🌕 Bắt đầu Trung Thu 🎶</button>
+  </div>
+
+  <script>
+    // ===== NỀN SAO =====
+    const canvas=document.getElementById('starfield');
+    const ctx=canvas.getContext('2d');
+    let w,h,stars=[],meteors=[];
+    function resizeCanvas(){
+      w=canvas.width=innerWidth; h=canvas.height=innerHeight;
+      stars=[]; const count=Math.round((w*h)/2200);
+      for(let i=0;i<count;i++)
+        stars.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*0.9+0.1,a:Math.random()*0.8+0.2,t:Math.random()*0.02+0.002});
+    }
+    function drawStars(){
+      ctx.clearRect(0,0,w,h);
+      for(const s of stars){
+        s.a+=(Math.random()>0.5?1:-1)*s.t; s.a=Math.max(0.05,Math.min(1,s.a));
+        ctx.beginPath(); ctx.globalAlpha=s.a; ctx.fillStyle='#fff'; ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+    function createMeteor(){
+      const startX=Math.random()*w, startY=Math.random()*(h/3), speed=Math.random()*10+6;
+      meteors.push({x:startX,y:startY,vx:speed+6,vy:speed/2,len:Math.random()*120+100,a:1});
+    }
+    function drawMeteors(){
+      for(let i=meteors.length-1;i>=0;i--){
+        const m=meteors[i],x2=m.x-m.len,y2=m.y-m.len/2,g=ctx.createLinearGradient(m.x,m.y,x2,y2);
+        g.addColorStop(0,`rgba(255,255,255,${m.a})`); g.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.strokeStyle=g; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(m.x,m.y); ctx.lineTo(x2,y2); ctx.stroke();
+        m.x+=m.vx; m.y+=m.vy; m.a-=0.02; if(m.a<=0||m.x>w+200||m.y>h+200) meteors.splice(i,1);
+      }
+    }
+    function loop(){ drawStars(); drawMeteors(); if(Math.random()<0.01) createMeteor(); requestAnimationFrame(loop);}
+    window.addEventListener('resize',resizeCanvas); resizeCanvas(); loop();
+
+    // ===== ĐÈN LỒNG =====
+    const container=document.getElementById('lantern-container');
+    const wishes=[
+      "🌕 Chúc bé Xiang 1 lễ Trung Thu ấm áp và hạnh phúc! 🌕",
+      "❤️ Chúc gia đình bé đoàn viên, vui vẻ và yêu thương nhau hơn! ❤️",
+      "🍬 Mùa trăng này mong bé có thật nhiều niềm vui và ngọt ngào! 🍬",
+      "✨ Chúc bé luôn tỏa sáng như trăng rằm giữa bầu trời đêm nhé! ✨",
+      "🎋 Mọi mong ước sớm thành hiện thực — Trung Thu nhiệm màu! 🎋",
+      "🍀 Và quan trọng nhất là hay ăn chóng lớn biết giữ gìn sức khỏe , ít thức khuya , sớm có người thương nhá.Cảm ơn vì tất cả 🍀"
+    ];
+    let currentWishIndex=0;
+
+    function makeLanternSVG(id){
+      return `
+<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="g-${id}" cx="50%" cy="35%" r="60%">
+    <stop offset="0%" stop-color="#fff9d6"/><stop offset="25%" stop-color="#ffd07a"/>
+    <stop offset="60%" stop-color="#ff8a3d"/><stop offset="100%" stop-color="#8b3a1a"/>
+  </radialGradient></defs>
+  <rect x="20" y="10" rx="18" ry="18" width="60" height="100" fill="url(#g-${id})"/>
+  <ellipse cx="50" cy="115" rx="16" ry="6" fill="rgba(0,0,0,0.18)"/>
+  <g transform="translate(50,45)">
+    <path d="M0,0 C5,8 5,18 0,28 C-5,18 -5,8 0,0 Z" fill="#ffcf83"/>
+    <path d="M0,6 C3,11 3,16 0,22 C-3,16 -3,11 0,6 Z" fill="#fff9d6"/>
+  </g>
+</svg>`;}
+
+    function createLantern(){
+      const id=Date.now().toString(36)+Math.floor(Math.random()*9999).toString(36);
+      const el=document.createElement('div');
+      el.className='lantern swing';
+      el.style.left=Math.random()*90+'vw';
+      const layer=Math.floor(Math.random()*3)+1;
+      let size=50,duration=12000,opacity=0.9;
+      if(layer===1){size=26+Math.random()*18;duration=15000+Math.random()*6000;opacity=0.55;}
+      else if(layer===2){size=36+Math.random()*28;duration=12000+Math.random()*5000;opacity=0.7;}
+      else{size=48+Math.random()*40;duration=9000+Math.random()*4000;opacity=0.95;}
+      el.style.width=size+'px';el.style.bottom='0px';el.style.opacity=opacity;
+      el.innerHTML=makeLanternSVG(id);container.appendChild(el);
+      const drift=Math.random()*160-80,up=110+Math.random()*60;
+      el.animate([{transform:'translate(0,0) rotate(0deg)',opacity:opacity},
+                  {transform:`translate(${drift}px,-${up}vh) rotate(${Math.random()*40-20}deg)`,opacity:0}],
+                  {duration:duration,easing:'linear',fill:'forwards'});
+      setTimeout(()=>el.remove(),duration+50);
+
+      // click hiển thị lời chúc tuần tự
+      el.addEventListener('click',(e)=>{
+        e.stopPropagation();
+        const pop=document.getElementById('wish-popup');
+        pop.textContent=wishes[currentWishIndex];
+        pop.style.display='block';
+        requestAnimationFrame(()=>pop.style.opacity='1');
+        clearTimeout(pop.hideTimer);
+        pop.hideTimer=setTimeout(()=>{
+          pop.style.opacity='0';
+          setTimeout(()=>pop.style.display='none',600);
+        },5000);
+        currentWishIndex++;
+        if(currentWishIndex>=wishes.length) currentWishIndex=0;
+      });
+    }
+
+    for(let i=0;i<4;i++) setTimeout(createLantern,i*300);
+    setInterval(createLantern,700);
+
+    // ===== NHẠC & HIỆU ỨNG =====
+    const bg=document.getElementById('bg-music');
+    const startBtn=document.getElementById('start-btn');
+    const hint=document.getElementById('hint');
+    function startMusic(){
+      startBtn.style.display='none';
+      bg.volume=0; bg.play().then(()=>{
+        let v=0; const fade=setInterval(()=>{
+          v+=0.05; if(v>=0.9){v=0.9;clearInterval(fade);} bg.volume=v;
+        },120);
+      }).catch(()=>{});
+    }
+    startBtn.addEventListener('click',startMusic);
+
+    document.addEventListener('click',()=>{const p=document.getElementById('wish-popup');if(p.style.display==='block')p.style.opacity='0';});
+
+    setTimeout(()=>{if(hint){hint.style.opacity='1';setTimeout(()=>hint.style.opacity='0',5000);}},2000);
+
+    const moon=document.getElementById('moon');
+    moon.addEventListener('click',e=>{e.stopPropagation();moon.classList.add('active');setTimeout(()=>moon.classList.remove('active'),1200);});
+  </script>
+</body>
+</html>
